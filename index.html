@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Out of the Cave — Marc 360</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --cave-0: #0a0a12; --cave-1: #12131f; --rock: #2a2c3d;
+      --ember: #f4a259; --gold: #ffd9a0; --warm: #fff6e9; --ink: #140d04;
+      --light-progress: 0; --mx: 50vw; --my: 50vh;
+      --base-warm: 0%; --dark-op: .92; --exit-op: 0;
+      --skyline-y: 44px; --man-x: 30%; --warm-day: 0; --rim: 0;
+      --tz-intro: 0; --tz-turn: 0; --tz-change: 0; --tz-growth: 0;
+      --tz-give: 0; --tz-close: 0; --hint-op: 1;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+    body {
+      background: #0a0a12;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    ::selection { background: rgba(244, 162, 89, .3); }
+
+    @keyframes emberFlicker {
+      0%,  100% { opacity: .9;  transform: translateX(-50%) scale(1); }
+      25%        { opacity: .7;  transform: translateX(-50%) scale(1.03, 1.02); }
+      50%        { opacity: 1;   transform: translateX(-50%) scale(.97, 1.05); }
+      75%        { opacity: .82; transform: translateX(-50%) scale(1.02, .99); }
+    }
+    @keyframes glowPulse { 0%, 100% { opacity: .9; } 50% { opacity: .62; } }
+    @keyframes shadowTremble {
+      0%,  100% { transform: translateY(0) scaleY(1) skewX(0); }
+      30%        { transform: translate(-2px, 1px) scaleY(1.025) skewX(-.7deg); }
+      60%        { transform: translate(2px, -1px) scaleY(.99) skewX(.6deg); }
+    }
+    @keyframes walkBob {
+      0%, 100% { transform: translateX(-50%) translateY(0); }
+      50%       { transform: translateX(-50%) translateY(-4px); }
+    }
+    @keyframes hintBob {
+      0%, 100% { transform: translateY(0);  opacity: var(--hint-op); }
+      50%       { transform: translateY(6px); opacity: calc(var(--hint-op) * .5); }
+    }
+    @media (prefers-reduced-motion: reduce) { [data-anim] { animation: none !important; } }
+
+    /* flip-card focus ring */
+    [data-card]:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
+    [data-card]:focus:not(:focus-visible) { outline: none; }
+    #lights-up-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    #lights-up-btn:focus:not(:focus-visible) { outline: none; }
+  </style>
+</head>
+<body>
+
+<!-- ====================================================================== -->
+<!-- ROOT — cave fills the entire viewport                                   -->
+<!-- ====================================================================== -->
+<div id="cave-root" data-root
+     style="position:relative;width:100vw;height:100vh;overflow:hidden;background:var(--cave-0);cursor:none;">
+
+  <!-- ============ z0 · LIT CAVERN (revealed beneath the dark) ============ -->
+  <div aria-hidden="true" style="position:absolute;inset:0;z-index:0;overflow:hidden;">
+
+    <!-- warm base colour -->
+    <div style="position:absolute;inset:0;background:color-mix(in oklab, var(--cave-0), #ffe3bd var(--base-warm));"></div>
+
+    <!-- rock texture — brightness driven by JS directly on element style -->
+    <div id="cave-rock" style="position:absolute;inset:0;filter:brightness(.5) contrast(1.07);">
+      <svg viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice"
+           style="position:absolute;inset:0;width:100%;height:100%;display:block;">
+        <defs>
+          <filter id="caveRock" x="-2%" y="-2%" width="104%" height="104%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.012 0.021"
+                          numOctaves="5" seed="11" stitchTiles="stitch" result="n"/>
+            <feDiffuseLighting in="n" surfaceScale="3.6" diffuseConstant="1.18"
+                               lighting-color="#9b94a8" result="lit">
+              <feDistantLight azimuth="238" elevation="44"/>
+            </feDiffuseLighting>
+            <feColorMatrix in="lit" type="matrix"
+              values="0.58 0 0 0 0.015  0 0.46 0 0 0  0 0 0.36 0 0  0 0 0 0 1"/>
+          </filter>
+        </defs>
+        <rect width="1280" height="800" filter="url(#caveRock)"/>
+      </svg>
+    </div>
+
+    <!-- warm daylight overlay (soft-light) -->
+    <div style="position:absolute;inset:0;mix-blend-mode:soft-light;opacity:var(--warm-day);
+                background:linear-gradient(150deg, rgba(255,206,140,.95), rgba(255,228,188,.6) 52%, rgba(255,198,128,.92));"></div>
+    <!-- warm glow (screen) -->
+    <div style="position:absolute;inset:0;mix-blend-mode:screen;opacity:var(--warm-day);
+                background:radial-gradient(120% 110% at 78% 58%, rgba(255,224,170,.7), rgba(255,232,200,.25) 46%, rgba(255,232,200,0) 76%);"></div>
+
+    <!-- fire glow, lower-left -->
+    <div data-anim style="position:absolute;left:22%;bottom:-14vh;width:44vw;height:54vh;
+                          transform:translateX(-50%);border-radius:50%;
+                          mix-blend-mode:screen;filter:blur(8px);
+                          background:radial-gradient(50% 50% at 50% 50%,
+                            rgba(255,204,138,.88), rgba(244,162,89,.42) 32%,
+                            rgba(210,90,40,.16) 54%, rgba(120,40,20,0) 74%);
+                          animation:emberFlicker 3.3s ease-in-out infinite;"></div>
+
+    <!-- EXTERIOR — revealed only once the whole cave is lit (lp ≥ 0.94) -->
+    <div style="position:absolute;right:-4%;top:50%;width:50vw;height:90vh;
+                transform:translateY(-50%);border-radius:46% 50% 50% 46%/50%;
+                mix-blend-mode:screen;filter:blur(8px);opacity:var(--exit-op);
+                background:radial-gradient(54% 52% at 62% 50%,
+                  rgba(214,232,255,.5), rgba(255,244,222,.32) 44%, rgba(255,244,222,0) 72%);"></div>
+    <div data-anim style="position:absolute;right:-8%;top:50%;width:52vw;height:86vh;
+                          transform:translateY(-50%);border-radius:50%;
+                          mix-blend-mode:screen;filter:blur(3px);opacity:var(--exit-op);
+                          background:radial-gradient(50% 50% at 64% 50%,
+                            rgba(255,250,240,.98), rgba(255,221,160,.55) 32%,
+                            rgba(244,162,89,.14) 58%, rgba(244,162,89,0) 74%);"></div>
+
+    <!-- Barcelona skyline SVG (right edge) -->
+    <svg viewBox="0 0 900 360" preserveAspectRatio="xMaxYMax meet"
+         style="position:absolute;right:1vw;bottom:9vh;width:min(46vw,700px);height:auto;
+                opacity:var(--exit-op);transform:translateY(var(--skyline-y));">
+      <g style="fill:#2a1a09;">
+        <!-- generic buildings -->
+        <rect x="40"  y="246" width="58" height="84"/>
+        <rect x="104" y="270" width="40" height="60"/>
+        <rect x="700" y="256" width="50" height="74"/>
+        <rect x="756" y="276" width="46" height="54"/>
+        <rect x="812" y="262" width="40" height="68"/>
+        <!-- Sagrada Família spires -->
+        <path d="M250 330 L264 96  L278 330 Z"/>
+        <path d="M276 330 L292 64  L308 330 Z"/>
+        <path d="M306 330 L322 110 L338 330 Z"/>
+        <path d="M214 330 L226 150 L238 330 Z"/>
+        <path d="M338 330 L350 138 L362 330 Z"/>
+        <rect x="208" y="300" width="166" height="30"/>
+        <circle cx="292" cy="60" r="6"/>
+        <circle cx="264" cy="92" r="5"/>
+        <circle cx="322" cy="106" r="4.5"/>
+        <!-- Torre Glòries -->
+        <path d="M548 330 L548 168 Q548 120 575 118 Q602 120 602 168 L602 330 Z"/>
+        <!-- crane (construction) -->
+        <g style="stroke:#2a1a09;stroke-width:3;fill:none;">
+          <line x1="408" y1="330" x2="408" y2="120"/>
+          <line x1="356" y1="132" x2="452" y2="132"/>
+          <line x1="408" y1="120" x2="452" y2="132"/>
+          <line x1="408" y1="120" x2="372" y2="132"/>
+        </g>
+      </g>
+    </svg>
+
+    <!-- freed prisoner — walks out once cave is fully lit -->
+    <div data-anim style="position:absolute;left:var(--man-x);bottom:11vh;
+                          width:clamp(26px,3.4vw,46px);height:clamp(80px,13vh,135px);
+                          transform:translateX(-50%);opacity:var(--exit-op);
+                          animation:walkBob 1.6s ease-in-out infinite;">
+      <span style="position:absolute;left:50%;bottom:0;transform:translateX(-50%);
+                   width:100%;height:74%;background:#08060e;
+                   border-radius:46% 46% 30% 30%/14% 14% 6% 6%;"></span>
+      <span style="position:absolute;left:50%;bottom:62%;transform:translateX(-50%);
+                   width:52%;aspect-ratio:1;background:#08060e;border-radius:50%;"></span>
+      <span style="position:absolute;left:50%;bottom:0;transform:translateX(-50%);
+                   width:100%;height:74%;border-radius:46% 46% 30% 30%/14% 14% 6% 6%;
+                   background:linear-gradient(100deg,transparent 44%,rgba(255,216,150,.92) 92%);
+                   mix-blend-mode:screen;opacity:var(--exit-op);"></span>
+    </div>
+  </div><!-- /z0 -->
+
+  <!-- ============ z1 · CAVE FRAME (stalactites, floor haunches, vignette) ============ -->
+  <div aria-hidden="true" style="position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;">
+    <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice"
+         style="position:absolute;inset:0;width:100%;height:100%;">
+      <g fill="#06060d">
+        <!-- stalactites top -->
+        <path d="M0 0 L1200 0 L1200 44
+          L1150 44 L1132 150 L1116 44
+          L1072 44 L1056 104 L1042 44
+          L998 44  L980 172 L964 44
+          L918 44  L902 116 L888 44
+          L844 44  L827 158 L812 44
+          L758 44  L742 108 L728 44
+          L678 44  L660 178 L644 44
+          L598 44  L583 112 L569 44
+          L518 44  L501 156 L487 44
+          L438 44  L422 100 L409 44
+          L358 44  L341 166 L326 44
+          L278 44  L262 118 L248 44
+          L198 44  L182 152 L168 44
+          L118 44  L102 104 L89 44
+          L40 44   L23 146 L9 44 L0 44 Z"/>
+        <!-- floor haunches -->
+        <path d="M0 800 L0 742 Q60 720 112 754 Q162 724 224 760 L250 800 Z"/>
+        <path d="M1200 800 L1200 734 Q1140 712 1082 752 Q1020 720 958 760 L936 800 Z"/>
+      </g>
+    </svg>
+    <!-- side vignette -->
+    <div style="position:absolute;inset:0;
+                background:linear-gradient(90deg, rgba(6,6,13,.92), rgba(6,6,13,0) 16%,
+                                                  rgba(6,6,13,0) 84%, rgba(6,6,13,.78));"></div>
+    <!-- radial vignette -->
+    <div style="position:absolute;inset:0;
+                background:radial-gradient(125% 115% at 48% 46%,
+                  rgba(0,0,0,0) 48%, rgba(3,3,8,.7) 100%);"></div>
+  </div><!-- /z1 -->
+
+  <!-- ============ z2 · DARKNESS overlay that lifts as you light the cave ============ -->
+  <div aria-hidden="true" style="position:absolute;inset:0;z-index:2;pointer-events:none;
+                                  background:linear-gradient(90deg, rgba(6,6,13,.72),
+                                    rgba(6,6,13,0) 56%),
+                                    radial-gradient(120% 120% at 46% 42%,
+                                      #0a0a12, #07060d 70%);
+                                  opacity:var(--dark-op);"></div>
+
+  <!-- ============ z3 · FIRELIGHT on the wall (keeps shadows visible) ============ -->
+  <div data-anim aria-hidden="true" style="position:absolute;left:50%;top:42%;
+                                            width:96vw;height:92vh;
+                                            transform:translate(-50%,-50%);
+                                            z-index:3;pointer-events:none;
+                                            mix-blend-mode:screen;filter:blur(4px);
+                                            background:radial-gradient(50% 50% at 46% 56%,
+                                              rgba(255,206,150,.5),
+                                              rgba(244,162,89,.2) 40%,
+                                              rgba(244,162,89,0) 70%);
+                                            animation:glowPulse 4.5s ease-in-out infinite;"></div>
+
+  <!-- ============ z4 · torch halo following cursor ============ -->
+  <div aria-hidden="true" style="position:absolute;inset:0;z-index:4;pointer-events:none;
+                                  mix-blend-mode:screen;
+                                  background:radial-gradient(300px 300px at var(--mx) var(--my),
+                                    rgba(255,224,176,.3),
+                                    rgba(255,206,150,.1) 42%,
+                                    rgba(255,206,150,0) 70%);"></div>
+  <!-- ============ z5 · cursor hot-spot ============ -->
+  <div aria-hidden="true" style="position:absolute;inset:0;z-index:5;pointer-events:none;
+                                  background:radial-gradient(6px 6px at var(--mx) var(--my),
+                                    rgba(255,244,222,.95),
+                                    rgba(255,224,170,.2) 60%,
+                                    rgba(255,224,170,0) 100%);"></div>
+
+  <!-- ============ z6 · PRISONERS — realistic charcoal-drawn seated figures ============ -->
+  <div aria-hidden="true" style="position:absolute;inset:0;z-index:6;pointer-events:none;">
+
+    <!-- shared SVG defs (gradients + filters) -->
+    <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+      <defs>
+        <linearGradient id="figGrad" x1="0" y1="0" x2="1" y2="0.18">
+          <stop offset="0"    stop-color="#040309"/>
+          <stop offset="0.55" stop-color="#100c1a"/>
+          <stop offset="1"    stop-color="#272036"/>
+        </linearGradient>
+        <linearGradient id="armGrad" x1="0" y1="0" x2="1" y2="0.2">
+          <stop offset="0" stop-color="#030208"/>
+          <stop offset="1" stop-color="#1a1526"/>
+        </linearGradient>
+        <linearGradient id="shadowGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#0b0912"/>
+          <stop offset="1" stop-color="#040308"/>
+        </linearGradient>
+        <filter id="charcoal" x="-22%" y="-22%" width="144%" height="144%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.013 0.026"
+                        numOctaves="3" seed="6" result="w"/>
+          <feDisplacementMap in="SourceGraphic" in2="w" scale="1.6" result="d"/>
+          <feTurbulence type="fractalNoise" baseFrequency="0.4"
+                        numOctaves="2" seed="11" result="n"/>
+          <feColorMatrix in="n" type="matrix"
+            values="0 0 0 0 0.16  0 0 0 0 0.14  0 0 0 0 0.2  0 0 0 -0.6 0.42" result="s"/>
+          <feComposite in="s" in2="d" operator="in" result="sm"/>
+          <feMerge><feMergeNode in="d"/><feMergeNode in="sm"/></feMerge>
+        </filter>
+        <filter id="etch" x="-18%" y="-18%" width="136%" height="136%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.02 0.04"
+                        numOctaves="3" seed="4" result="w"/>
+          <feDisplacementMap in="SourceGraphic" in2="w" scale="2.2" result="d"/>
+          <feTurbulence type="fractalNoise" baseFrequency="0.9"
+                        numOctaves="2" seed="3" result="n"/>
+          <feColorMatrix in="n" type="matrix"
+            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.35 0.96" result="s"/>
+          <feComposite in="s" in2="d" operator="in" result="sm"/>
+          <feMerge><feMergeNode in="d"/><feMergeNode in="sm"/></feMerge>
+        </filter>
+        <radialGradient id="backLight" cx="0.34" cy="0.32" r="0.85">
+          <stop offset="0"   stop-color="#3a3046"/>
+          <stop offset="0.5" stop-color="#181322"/>
+          <stop offset="1"   stop-color="#050309"/>
+        </radialGradient>
+        <linearGradient id="legGrad" x1="0" y1="0" x2="0.2" y2="1">
+          <stop offset="0"   stop-color="#2a2236"/>
+          <stop offset="0.6" stop-color="#0f0b18"/>
+          <stop offset="1"   stop-color="#040308"/>
+        </linearGradient>
+
+        <!-- reusable prisoner symbol -->
+        <symbol id="prisoner" viewBox="0 0 200 240" overflow="visible">
+          <ellipse cx="104" cy="232" rx="74" ry="11" fill="#010005" opacity="0.55"/>
+          <g>
+            <!-- far leg + foot -->
+            <path fill="#050409" d="M86 196 C92 182 108 176 126 178 C150 181 168 190 178 206
+                                    C181 213 178 222 170 224 C150 222 150 214 142 210
+                                    C128 204 108 206 96 214 C88 219 82 214 82 206
+                                    C82 202 84 199 86 196 Z"/>
+            <!-- hip / buttocks -->
+            <path fill="url(#figGrad)" d="M58 224 C49 214 50 198 56 184 C61 172 70 166 82 164
+                                          C96 162 108 168 112 180 C115 190 112 202 102 210
+                                          C90 219 74 226 64 226 C61 226 59 225 58 224 Z"/>
+            <!-- hunched back -->
+            <path fill="url(#backLight)" d="M58 188 C52 168 54 142 64 120 C70 106 78 96 88 92
+                                            C92 110 86 132 84 150 C82 166 78 180 74 192
+                                            C70 200 62 200 58 188 Z"/>
+            <!-- chest / front torso -->
+            <path fill="url(#figGrad)" d="M88 92 C96 100 100 116 99 134 C98 150 96 164 92 176
+                                          C88 168 86 156 84 150 C86 132 92 110 88 92 Z"/>
+            <!-- upper arm -->
+            <path fill="url(#armGrad)" d="M86 96 C94 100 100 112 102 126 C104 140 104 152 100 162
+                                          C96 154 92 142 90 130 C89 118 86 106 84 98
+                                          C84 96 85 96 86 96 Z"/>
+            <!-- raised front thigh + shin + foot -->
+            <path fill="url(#legGrad)" d="M96 178 C104 162 120 152 140 150 C160 149 176 156 184 170
+                                          C187 177 184 185 176 185 C168 184 160 178 150 178
+                                          C152 188 150 198 144 206 C150 210 158 212 166 214
+                                          C172 216 172 224 165 226 C150 226 134 222 126 212
+                                          C118 202 116 188 120 176 C112 178 104 182 98 188
+                                          C94 190 92 184 96 178 Z"/>
+            <!-- forearm resting on knee -->
+            <path fill="url(#armGrad)" d="M98 132 C104 146 120 156 140 160 C152 162 162 161 170 164
+                                          C176 166 175 173 168 173 C158 173 146 171 136 168
+                                          C120 163 104 154 95 140 C92 134 95 128 98 132 Z"/>
+            <!-- hand / fingers -->
+            <path fill="#0a0712" d="M166 162 C172 162 178 164 180 168 C181 171 178 173 175 172
+                                    C172 178 168 178 166 174 C164 178 160 177 159 173
+                                    C156 177 152 175 153 171 C155 166 161 162 166 162 Z"/>
+            <!-- neck -->
+            <path fill="url(#figGrad)" d="M84 92 C82 84 84 78 90 74 L104 76 C104 82 102 88 98 92 Z"/>
+            <!-- head in profile (facing right) -->
+            <path fill="url(#figGrad)" d="M88 70 C84 60 86 46 96 40 C104 35 116 36 122 44
+                                          C126 49 127 54 126 58 C129 58 131 60 130 63
+                                          C129 66 126 66 124 65 C124 69 122 73 117 75
+                                          C112 78 104 78 98 75 C92 72 90 70 88 70 Z"/>
+            <!-- brow + nose -->
+            <path fill="#050409" d="M122 44 C126 49 127 54 126 58 L123 58
+                                    C123 54 122 50 119 47 Z"/>
+            <!-- hair -->
+            <path fill="#020107" d="M86 58 C82 46 88 34 100 32 C112 30 122 36 124 44
+                                    C118 39 108 38 100 41 C92 44 88 51 88 60 C87 60 86 59 86 58 Z"/>
+          </g>
+          <!-- midtone lit planes -->
+          <g opacity="0.55">
+            <path fill="#352b44" d="M64 120 C70 106 78 96 88 92 C84 104 80 118 78 132
+                                    C72 130 66 126 64 120 Z"/>
+            <path fill="#2e2640" d="M140 152 C160 150 176 157 183 169 C174 162 160 159 148 160
+                                    C144 156 142 154 140 152 Z"/>
+            <path fill="#2a2338" d="M56 186 C58 174 64 166 74 164 C70 174 66 184 64 194
+                                    C60 192 57 190 56 186 Z"/>
+          </g>
+          <!-- core shadows -->
+          <g opacity="0.5">
+            <path fill="#010005" d="M82 164 C94 162 106 168 110 180 C100 174 88 172 78 176
+                                    C78 170 80 166 82 164 Z"/>
+            <path fill="#010005" d="M120 176 C116 188 118 202 126 212 C118 206 114 194 116 182 Z"/>
+            <path fill="#010005" d="M96 96 C100 110 100 128 96 142 C94 128 92 110 92 98 Z"/>
+          </g>
+          <!-- contour line along the back -->
+          <g stroke="#000" stroke-width="1.4" opacity="0.4" fill="none" stroke-linecap="round">
+            <path d="M58 188 C52 168 54 142 64 120 C70 106 78 96 88 92"/>
+            <path d="M88 70 C84 60 86 46 96 40"/>
+          </g>
+          <!-- rim light toward the exit — grows with --rim -->
+          <g fill="#ecc185" opacity="var(--rim)">
+            <path d="M122 44 C126 49 127 54 126 58 C129 58 131 60 130 63 C129 66 126 66 124 65
+                     L121 62 C124 60 124 56 122 52 Z"/>
+            <path d="M126 58 C124 69 122 73 117 75 L114 72 C119 70 121 65 122 58 Z"/>
+            <path d="M150 178 C160 178 168 184 176 185 C184 185 187 177 184 170 L181 171
+                     C181 178 173 179 166 178 C160 177 155 176 150 176 Z"/>
+            <path d="M166 214 C172 216 172 224 165 226 L162 223 C168 222 168 217 164 215 Z"/>
+            <path d="M170 164 C176 166 175 173 168 173 L165 170
+                     C170 170 171 167 167 166 Z" opacity="0.8"/>
+          </g>
+          <!-- iron shackle + chain -->
+          <g opacity="0.78">
+            <ellipse cx="166" cy="220" rx="8.5" ry="5" fill="none" stroke="#5a5260" stroke-width="2.6"/>
+            <ellipse cx="166" cy="220" rx="8.5" ry="5" fill="none" stroke="#1a1620" stroke-width="0.8"/>
+            <g fill="none" stroke="#4a4350" stroke-width="2.1">
+              <ellipse cx="158" cy="224" rx="3.4" ry="2.4"/>
+              <ellipse cx="150" cy="226" rx="3.4" ry="2.4"/>
+              <ellipse cx="142" cy="226" rx="3.4" ry="2.4"/>
+            </g>
+          </g>
+        </symbol>
+      </defs>
+    </svg>
+
+    <!-- chain linking the prisoners, fades as light grows -->
+    <div style="position:absolute;left:13vw;width:40vw;bottom:2.4vh;height:3px;
+                background:repeating-linear-gradient(90deg,
+                  rgba(150,140,160,0) 0 5px, rgba(160,150,172,.24) 5px 11px);
+                opacity:calc(.5 - var(--light-progress)*.5);"></div>
+
+    <!-- P2 · mid figure (behind) -->
+    <div style="position:absolute;left:17vw;bottom:-1vh;
+                width:clamp(122px,14.5vw,190px);transform:translateX(-50%);
+                filter:brightness(.72);opacity:.92;">
+      <svg viewBox="0 0 200 240" style="width:100%;height:auto;display:block;overflow:visible;">
+        <use href="#prisoner"/>
+      </svg>
+    </div>
+    <!-- P3 · small, far background -->
+    <div style="position:absolute;left:44vw;bottom:0.5vh;
+                width:clamp(100px,11.5vw,150px);transform:translateX(-50%) scaleX(-1);
+                filter:brightness(.6);opacity:.85;">
+      <svg viewBox="0 0 200 240" style="width:100%;height:auto;display:block;overflow:visible;">
+        <use href="#prisoner"/>
+      </svg>
+    </div>
+    <!-- P1 · front, closest & largest -->
+    <div style="position:absolute;left:30vw;bottom:-3vh;
+                width:clamp(154px,17.5vw,238px);transform:translateX(-50%);">
+      <svg viewBox="0 0 200 240" style="width:100%;height:auto;display:block;overflow:visible;">
+        <use href="#prisoner"/>
+      </svg>
+    </div>
+  </div><!-- /z6 -->
+
+  <!-- ============ z7 · MONUMENT SHADOWS — each is a flip card ============ -->
+  <!--   Front face: the shadow + "I feared…" caption                       -->
+  <!--   Back face:  the real verbatim, flips on hover/tap/light-threshold  -->
+  <div style="position:absolute;inset:0;z-index:7;pointer-events:none;">
+
+    <!-- c1 · Sagrada Família ------------------------------------------------ -->
+    <button data-card="c1" aria-pressed="false"
+            aria-label="A shadow of the Sagrada Família on the wall — light it to reveal the real words"
+            style="position:absolute;left:42vw;top:7vh;
+                   width:clamp(148px,18vw,210px);height:208px;
+                   border:0;background:none;padding:0;margin:0;cursor:pointer;
+                   perspective:1100px;text-align:left;font:inherit;pointer-events:auto;">
+      <span class="flip-inner"
+            style="position:absolute;inset:0;transform-style:preserve-3d;
+                   transition:transform .75s cubic-bezier(.4,.1,.2,1);
+                   transform:rotateY(0deg);">
+        <!-- front: shadow silhouette -->
+        <span style="position:absolute;inset:0;backface-visibility:hidden;
+                     -webkit-backface-visibility:hidden;
+                     display:flex;flex-direction:column;align-items:center;
+                     justify-content:flex-end;gap:9px;">
+          <svg data-anim viewBox="0 0 100 132"
+               style="width:86%;height:auto;filter:blur(1.4px);
+                      animation:shadowTremble 7s ease-in-out infinite;">
+            <g fill="url(#shadowGrad)" filter="url(#etch)">
+              <path d="M12 132 L12 92 L20 92 L20 84 L80 84 L80 92 L88 92 L88 132 Z"/>
+              <path d="M24 84 l2.5 -7 l2.5 7 Z"/>
+              <path d="M33 84 l2.5 -9 l2.5 9 Z"/>
+              <path d="M62 84 l2.5 -9 l2.5 9 Z"/>
+              <path d="M71 84 l2.5 -7 l2.5 7 Z"/>
+              <path d="M14 92 L18 58 L22 92 Z"/>
+              <path d="M23 92 L28 32 L33 92 Z"/>
+              <path d="M34 88 L39 16 L44 88 Z"/>
+              <path d="M45 86 L50 5  L55 86 Z"/>
+              <path d="M56 88 L61 16 L66 88 Z"/>
+              <path d="M67 92 L72 32 L77 92 Z"/>
+              <path d="M78 92 L82 58 L86 92 Z"/>
+            </g>
+            <g fill="#020107" filter="url(#etch)">
+              <path d="M30 132 L30 116 Q37 108 44 116 L44 132 Z"/>
+              <path d="M56 132 L56 116 Q63 108 70 116 L70 132 Z"/>
+            </g>
+            <g fill="#0a0810" filter="url(#etch)">
+              <path d="M49 1 h2 v7 h-2 z M46 4 h8 v2 h-8 z"/>
+              <circle cx="28" cy="30" r="2.2"/>
+              <circle cx="39" cy="14" r="2.4"/>
+              <circle cx="61" cy="14" r="2.4"/>
+              <circle cx="72" cy="30" r="2.2"/>
+              <circle cx="18" cy="56" r="1.8"/>
+              <circle cx="82" cy="56" r="1.8"/>
+            </g>
+          </svg>
+          <span style="font-size:10.5px;letter-spacing:.04em;text-align:center;line-height:1.3;
+                       color:color-mix(in oklab, var(--gold), #837c92 45%);">
+            <em style="font-style:italic;">"I feared my explanations would not land, or wouldn't know how to do it."</em>
+          </span>
+        </span>
+        <!-- back: real quote -->
+        <span style="position:absolute;inset:0;backface-visibility:hidden;
+                     -webkit-backface-visibility:hidden;transform:rotateY(180deg);
+                     display:flex;flex-direction:column;justify-content:space-between;
+                     padding:16px;border-radius:7px;
+                     background:linear-gradient(160deg,#fff7ec,#ffe6c9);
+                     box-shadow:0 12px 32px rgba(150,90,30,.3);">
+          <span style="font-family:'Cormorant Garamond',serif;font-weight:500;
+                       font-size:1.06rem;line-height:1.24;color:var(--ink);">
+            "You explain things in a fun and interesting way, and you're really nice."
+          </span>
+          <span style="font-size:9px;font-weight:600;letter-spacing:.13em;
+                       text-transform:uppercase;color:#9a6a2e;">learner · EN</span>
+        </span>
+      </span>
+    </button>
+
+    <!-- c2 · Torre Glòries -------------------------------------------------- -->
+    <button data-card="c2" aria-pressed="false"
+            aria-label="A shadow of the Torre Glòries on the wall — light it to reveal the real words"
+            style="position:absolute;left:19vw;top:19vh;
+                   width:clamp(120px,14vw,168px);height:188px;
+                   border:0;background:none;padding:0;margin:0;cursor:pointer;
+                   perspective:1100px;text-align:left;font:inherit;pointer-events:auto;">
+      <span class="flip-inner"
+            style="position:absolute;inset:0;transform-style:preserve-3d;
+                   transition:transform .75s cubic-bezier(.4,.1,.2,1);
+                   transform:rotateY(0deg);">
+        <span style="position:absolute;inset:0;backface-visibility:hidden;
+                     -webkit-backface-visibility:hidden;
+                     display:flex;flex-direction:column;align-items:center;
+                     justify-content:flex-end;gap:9px;">
+          <svg data-anim viewBox="0 0 100 132"
+               style="width:56%;height:auto;filter:blur(1.4px);
+                      animation:shadowTremble 8s ease-in-out infinite .6s;">
+            <path fill="url(#shadowGrad)" filter="url(#etch)"
+                  d="M36 132 L37 50 Q37 13 50 9 Q63 13 63 50 L64 132 Z"/>
+            <g fill="#04040c" opacity="0.55" filter="url(#etch)">
+              <rect x="41" y="26"  width="2.4" height="4"/>
+              <rect x="46" y="23"  width="2.4" height="4"/>
+              <rect x="51" y="23"  width="2.4" height="4"/>
+              <rect x="56" y="26"  width="2.4" height="4"/>
+              <rect x="40" y="38"  width="2.4" height="4"/>
+              <rect x="45" y="36"  width="2.4" height="4"/>
+              <rect x="50" y="35"  width="2.4" height="4"/>
+              <rect x="55" y="36"  width="2.4" height="4"/>
+              <rect x="58" y="38"  width="2.4" height="4"/>
+              <rect x="39" y="52"  width="2.4" height="4"/>
+              <rect x="44" y="51"  width="2.4" height="4"/>
+              <rect x="49" y="50"  width="2.4" height="4"/>
+              <rect x="54" y="51"  width="2.4" height="4"/>
+              <rect x="59" y="52"  width="2.4" height="4"/>
+              <rect x="39" y="68"  width="2.4" height="4"/>
+              <rect x="44" y="67"  width="2.4" height="4"/>
+              <rect x="49" y="66"  width="2.4" height="4"/>
+              <rect x="54" y="67"  width="2.4" height="4"/>
+              <rect x="59" y="68"  width="2.4" height="4"/>
+              <rect x="39" y="86"  width="2.4" height="4"/>
+              <rect x="44" y="85"  width="2.4" height="4"/>
+              <rect x="49" y="84"  width="2.4" height="4"/>
+              <rect x="54" y="85"  width="2.4" height="4"/>
+              <rect x="59" y="86"  width="2.4" height="4"/>
+              <rect x="40" y="104" width="2.4" height="4"/>
+              <rect x="45" y="103" width="2.4" height="4"/>
+              <rect x="50" y="103" width="2.4" height="4"/>
+              <rect x="55" y="104" width="2.4" height="4"/>
+            </g>
+            <rect x="49" y="1" width="2" height="9" fill="#0a0810" filter="url(#etch)"/>
+          </svg>
+          <span style="font-size:10.5px;letter-spacing:.04em;text-align:center;line-height:1.3;
+                       color:color-mix(in oklab, var(--gold), #837c92 45%);">
+            <em style="font-style:italic;">"I feared I was never really this, someone who'd been getting away with it."</em>
+          </span>
+        </span>
+        <span style="position:absolute;inset:0;backface-visibility:hidden;
+                     -webkit-backface-visibility:hidden;transform:rotateY(180deg);
+                     display:flex;flex-direction:column;justify-content:space-between;
+                     padding:16px;border-radius:7px;
+                     background:linear-gradient(160deg,#fff7ec,#ffe6c9);
+                     box-shadow:0 12px 32px rgba(150,90,30,.3);">
+          <span style="font-family:'Cormorant Garamond',serif;font-weight:500;
+                       font-size:1.02rem;line-height:1.24;color:var(--ink);">
+            "You have really good information in the catalan culture, you are also kind."
+          </span>
+          <span style="font-size:9px;font-weight:600;letter-spacing:.13em;
+                       text-transform:uppercase;color:#9a6a2e;">learner · EN</span>
+        </span>
+      </span>
+    </button>
+
+    <!-- c3 · La Pedrera ------------------------------------------------------ -->
+    <button data-card="c3" aria-pressed="false"
+            aria-label="A shadow of La Pedrera on the wall — light it to reveal the real words"
+            style="position:absolute;left:65vw;top:18vh;
+                   width:clamp(130px,15vw,182px);height:192px;
+                   border:0;background:none;padding:0;margin:0;cursor:pointer;
+                   perspective:1100px;text-align:left;font:inherit;pointer-events:auto;">
+      <span class="flip-inner"
+            style="position:absolute;inset:0;transform-style:preserve-3d;
+                   transition:transform .75s cubic-bezier(.4,.1,.2,1);
+                   transform:rotateY(0deg);">
+        <span style="position:absolute;inset:0;backface-visibility:hidden;
+                     -webkit-backface-visibility:hidden;
+                     display:flex;flex-direction:column;align-items:center;
+                     justify-content:flex-end;gap:9px;">
+          <svg data-anim viewBox="0 0 100 132"
+               style="width:82%;height:auto;filter:blur(1.4px);
+                      animation:shadowTremble 7.4s ease-in-out infinite .3s;">
+            <g fill="url(#shadowGrad)" filter="url(#etch)">
+              <path d="M12 132 L12 62 Q22 52 32 59 Q42 51 52 59 Q62 51 72 59 Q82 53 88 62 L88 132 Z"/>
+              <path d="M14 62 Q26 55 38 61 Q50 54 62 61 Q74 55 86 63"/>
+              <path d="M22 59 q1 -12 5 -6 q3 -8 4 6 z"/>
+              <path d="M40 58 q1 -14 5 -6 q3 -9 4 7 z"/>
+              <path d="M58 59 q1 -12 5 -6 q3 -8 4 6 z"/>
+              <path d="M74 61 q1 -10 4 -5 q3 -6 4 6 z"/>
+            </g>
+            <g stroke="#05040a" stroke-width="2" fill="none" opacity="0.4" filter="url(#etch)">
+              <path d="M15 76  Q50 68 85 76"/>
+              <path d="M15 90  Q50 82 85 90"/>
+              <path d="M15 104 Q50 96 85 104"/>
+              <path d="M15 118 Q50 110 85 118"/>
+            </g>
+            <g fill="#04040c" opacity="0.45" filter="url(#etch)">
+              <ellipse cx="26" cy="83" rx="3" ry="5"/>
+              <ellipse cx="40" cy="82" rx="3" ry="5"/>
+              <ellipse cx="54" cy="82" rx="3" ry="5"/>
+              <ellipse cx="68" cy="83" rx="3" ry="5"/>
+            </g>
+          </svg>
+          <span style="font-size:10.5px;letter-spacing:.04em;text-align:center;line-height:1.3;
+                       color:color-mix(in oklab, var(--gold), #837c92 45%);">
+            <em style="font-style:italic;">"I felt like not having enough time for doing it."</em>
+          </span>
+        </span>
+        <span style="position:absolute;inset:0;backface-visibility:hidden;
+                     -webkit-backface-visibility:hidden;transform:rotateY(180deg);
+                     display:flex;flex-direction:column;justify-content:space-between;
+                     padding:16px;border-radius:7px;
+                     background:linear-gradient(160deg,#fff7ec,#ffe6c9);
+                     box-shadow:0 12px 32px rgba(150,90,30,.3);">
+          <span style="font-family:'Cormorant Garamond',serif;font-weight:500;
+                       font-size:1.04rem;line-height:1.24;color:var(--ink);">
+            "Frescura y estar ahí. Me gusta ser tu compañera."
+          </span>
+          <span style="font-size:9px;font-weight:600;letter-spacing:.13em;
+                       text-transform:uppercase;color:#9a6a2e;">Laura · colleague · ES</span>
+        </span>
+      </span>
+    </button>
+
+    <!-- c4 · Arc de Triomf --------------------------------------------------- -->
+    <button data-card="c4" aria-pressed="false"
+            aria-label="A shadow of the Arc de Triomf on the wall — light it to reveal the real words"
+            style="position:absolute;left:26vw;top:43vh;
+                   width:clamp(122px,14vw,172px);height:188px;
+                   border:0;background:none;padding:0;margin:0;cursor:pointer;
+                   perspective:1100px;text-align:left;font:inherit;pointer-events:auto;">
+      <span class="flip-inner"
+            style="position:absolute;inset:0;transform-style:preserve-3d;
+                   transition:transform .75s cubic-bezier(.4,.1,.2,1);
+                   transform:rotateY(0deg);">
+        <span style="position:absolute;inset:0;backface-visibility:hidden;
+                     -webkit-backface-visibility:hidden;
+                     display:flex;flex-direction:column;align-items:center;
+                     justify-content:flex-end;gap:9px;">
+          <svg data-anim viewBox="0 0 100 132"
+               style="width:70%;height:auto;filter:blur(1.5px);
+                      animation:shadowTremble 8.4s ease-in-out infinite .9s;">
+            <g fill="url(#shadowGrad)" filter="url(#etch)">
+              <rect x="14" y="32" width="72" height="11"/>
+              <path d="M18 132 L18 43 L82 43 L82 132 L63 132 L63 78
+                       Q50 56 37 78 L37 132 Z"/>
+              <rect x="22" y="22" width="8"  height="11"/>
+              <rect x="70" y="22" width="8"  height="11"/>
+            </g>
+            <g fill="#0a0810" filter="url(#etch)">
+              <rect x="33" y="25" width="5" height="7"/>
+              <rect x="47" y="25" width="5" height="7"/>
+              <rect x="61" y="25" width="5" height="7"/>
+            </g>
+          </svg>
+          <span style="font-size:10.5px;letter-spacing:.04em;text-align:center;line-height:1.3;
+                       color:color-mix(in oklab, var(--gold), #837c92 45%);">
+            <em style="font-style:italic;">"I feared I'd stopped believing I was any good at this."</em>
+          </span>
+        </span>
+        <span style="position:absolute;inset:0;backface-visibility:hidden;
+                     -webkit-backface-visibility:hidden;transform:rotateY(180deg);
+                     display:flex;flex-direction:column;justify-content:space-between;
+                     padding:16px;border-radius:7px;
+                     background:linear-gradient(160deg,#fff7ec,#ffe6c9);
+                     box-shadow:0 12px 32px rgba(150,90,30,.3);">
+          <span style="font-family:'Cormorant Garamond',serif;font-weight:500;
+                       font-size:1rem;line-height:1.24;color:var(--ink);">
+            "Knowledge about culture and opportunities in the city; culture has an important role."
+          </span>
+          <span style="font-size:9px;font-weight:600;letter-spacing:.13em;
+                       text-transform:uppercase;color:#9a6a2e;">Claudio · colleague · EN</span>
+        </span>
+      </span>
+    </button>
+
+    <!-- c5 · Casa Batlló ----------------------------------------------------- -->
+    <button data-card="c5" aria-pressed="false"
+            aria-label="A shadow of Casa Batlló on the wall — light it to reveal the real words"
+            style="position:absolute;left:57vw;top:44vh;
+                   width:clamp(112px,13vw,160px);height:184px;
+                   border:0;background:none;padding:0;margin:0;cursor:pointer;
+                   perspective:1100px;text-align:left;font:inherit;pointer-events:auto;">
+      <span class="flip-inner"
+            style="position:absolute;inset:0;transform-style:preserve-3d;
+                   transition:transform .75s cubic-bezier(.4,.1,.2,1);
+                   transform:rotateY(0deg);">
+        <span style="position:absolute;inset:0;backface-visibility:hidden;
+                     -webkit-backface-visibility:hidden;
+                     display:flex;flex-direction:column;align-items:center;
+                     justify-content:flex-end;gap:9px;">
+          <svg data-anim viewBox="0 0 100 132"
+               style="width:66%;height:auto;filter:blur(1.5px);
+                      animation:shadowTremble 7.8s ease-in-out infinite .5s;">
+            <g fill="url(#shadowGrad)" filter="url(#etch)">
+              <path d="M26 132 L26 52 Q26 42 40 42 L60 42 Q74 42 74 52 L74 132 Z"/>
+              <path d="M26 52 Q33 18 54 22 Q73 26 74 53 Q60 41 44 43 Q33 45 26 52 Z"/>
+              <rect x="30" y="12" width="4" height="31"/>
+              <path d="M31 6 h2 v8 h-2 z M29 8 h6 v2 h-6 z"/>
+            </g>
+            <g fill="#04040c" opacity="0.5" filter="url(#etch)">
+              <rect x="35" y="76" width="12" height="6" rx="3"/>
+              <rect x="53" y="76" width="12" height="6" rx="3"/>
+              <rect x="35" y="98" width="12" height="6" rx="3"/>
+              <rect x="53" y="98" width="12" height="6" rx="3"/>
+            </g>
+          </svg>
+          <span style="font-size:10.5px;letter-spacing:.04em;text-align:center;line-height:1.3;
+                       color:color-mix(in oklab, var(--gold), #837c92 45%);">
+            I feared: <em style="font-style:italic;">"I make the room tense."</em>
+          </span>
+        </span>
+        <span style="position:absolute;inset:0;backface-visibility:hidden;
+                     -webkit-backface-visibility:hidden;transform:rotateY(180deg);
+                     display:flex;flex-direction:column;justify-content:space-between;
+                     padding:16px;border-radius:7px;
+                     background:linear-gradient(160deg,#fff7ec,#ffe6c9);
+                     box-shadow:0 12px 32px rgba(150,90,30,.3);">
+          <span style="font-family:'Cormorant Garamond',serif;font-weight:500;
+                       font-size:1.04rem;line-height:1.24;color:var(--ink);">
+            "You bring an air of fun and make everyone feel at ease."
+          </span>
+          <span style="font-size:9px;font-weight:600;letter-spacing:.13em;
+                       text-transform:uppercase;color:#9a6a2e;">colleague · EN</span>
+        </span>
+      </span>
+    </button>
+  </div><!-- /z7 -->
+
+  <!-- ============ z8 · NARRATIVE TEXT — fades in as the light reaches it ============ -->
+  <div style="position:absolute;inset:0;z-index:8;pointer-events:none;">
+
+    <!-- intro (left, upper) -->
+    <div style="position:absolute;left:4vw;top:6vh;max-width:25ch;
+                opacity:var(--tz-intro);transition:opacity .5s ease;">
+      <p style="margin:0 0 10px;font-size:11px;font-weight:600;letter-spacing:.22em;
+                text-transform:uppercase;
+                color:color-mix(in oklab,var(--ember),var(--warm) 25%);">
+        A learning guide 360 · Marc
+      </p>
+      <p style="margin:0;font-size:clamp(1.1rem,1.8vw,1.5rem);line-height:1.35;
+                font-weight:300;
+                color:color-mix(in oklab,var(--warm),var(--ink) calc(var(--light-progress)*72%));">
+        I went in sure the feedback would be rough — like the shadows on the wall were the whole truth.
+        I had most of it wrong.
+      </p>
+    </div>
+
+    <!-- the turn (left, mid) -->
+    <p style="position:absolute;left:4vw;top:40vh;max-width:23ch;margin:0;
+              font-size:clamp(.98rem,1.4vw,1.2rem);line-height:1.45;
+              color:color-mix(in oklab,#e6e0ee,var(--ink) calc(var(--light-progress)*70%));
+              opacity:var(--tz-turn);transition:opacity .5s ease;">
+      So I asked for feedback and started changing things. The big one:
+      <strong style="font-weight:600;color:var(--ember);">
+        real progress conversations, one learner at a time.
+      </strong>
+    </p>
+
+    <!-- what I'm changing (centre, lower) -->
+    <div style="position:absolute;left:31vw;bottom:6vh;max-width:32ch;
+                opacity:var(--tz-change);transition:opacity .5s ease;
+                padding:16px 19px;border-radius:8px;
+                background:rgba(255,247,235,.92);
+                box-shadow:0 12px 36px rgba(60,30,5,.3), inset 0 0 0 1px rgba(154,106,46,.3);">
+      <p style="margin:0 0 7px;font-size:10px;font-weight:700;letter-spacing:.2em;
+                text-transform:uppercase;color:#b9742c;">What I'm changing</p>
+      <p style="margin:0;font-size:clamp(.98rem,1.35vw,1.16rem);line-height:1.5;
+                font-weight:400;color:#1a1208;">
+        Check my prep before class. End every session with "two things you're taking."
+        Build the class rules together — and keep them alive.
+        Push the bar up, keep the stress down.
+      </p>
+    </div>
+
+    <!-- still working on it (left, lower) -->
+    <p style="position:absolute;left:4vw;bottom:7vh;max-width:23ch;margin:0;
+              font-size:.92rem;line-height:1.5;
+              color:color-mix(in oklab,#8b8499,var(--warm) calc((1 - var(--light-progress))*30%));
+              opacity:var(--tz-growth);transition:opacity .5s ease;">
+      Still working on it, honestly: calming down, being kinder, easing up.
+    </p>
+
+    <!-- what I give (right, lower-mid) -->
+    <div style="position:absolute;right:3.5vw;top:60vh;max-width:24ch;text-align:right;
+                opacity:var(--tz-give);transition:opacity .5s ease;">
+      <p style="margin:0;font-size:clamp(.96rem,1.35vw,1.16rem);line-height:1.5;
+                color:color-mix(in oklab,#2a2016,var(--warm) calc((1 - var(--light-progress))*80%));">
+        What I actually give learners: real
+        <strong style="font-weight:600;">Catalan language and culture</strong>,
+        in a class that feels safe and fun. Next: take it out into the city.
+      </p>
+    </div>
+
+    <!-- close (right, bottom) -->
+    <div style="position:absolute;right:3.5vw;bottom:6vh;max-width:30ch;text-align:right;
+                opacity:var(--tz-close);transition:opacity .6s ease;">
+      <p style="margin:0;font-size:clamp(1rem,1.4vw,1.24rem);line-height:1.45;color:var(--ink);">
+        <strong style="font-weight:600;">Keep:</strong> warmth, energy, making it fun.<br>
+        <strong style="font-weight:600;">Work on:</strong> showing up prepared — every time.
+      </p>
+      <p style="margin:9px 0 0;font-family:'Cormorant Garamond',serif;font-style:italic;
+                font-size:1.1rem;color:#9a6a2e;">— Marc</p>
+    </div>
+  </div><!-- /z8 -->
+
+  <!-- ============ z9 · HINT, LIGHT METER + ACCESSIBILITY FALLBACK ============ -->
+  <div style="position:absolute;inset:0;z-index:9;pointer-events:none;">
+
+    <!-- hint (fades out as cave brightens) -->
+    <div data-anim
+         style="position:absolute;left:50%;bottom:4vh;transform:translateX(-50%);
+                display:flex;align-items:center;gap:10px;
+                font-size:11px;letter-spacing:.18em;text-transform:uppercase;
+                color:color-mix(in oklab,var(--warm),var(--ink) calc(var(--light-progress)*70%));
+                opacity:var(--hint-op);animation:hintBob 2.6s ease-in-out infinite;">
+      Sweep your light from the cave toward the exit&nbsp;→
+    </div>
+
+    <!-- top-right: progress bar + "Lights up" button -->
+    <div style="position:absolute;top:22px;right:24px;
+                display:flex;align-items:center;gap:14px;pointer-events:auto;">
+      <!-- progress bar -->
+      <span style="display:block;width:80px;height:3px;border-radius:2px;
+                   background:rgba(255,255,255,.16);position:relative;overflow:hidden;">
+        <span style="position:absolute;left:0;top:0;height:100%;
+                     width:calc(var(--light-progress)*100%);
+                     background:linear-gradient(90deg,var(--ember),var(--gold));"></span>
+      </span>
+      <!-- lights-up button -->
+      <button id="lights-up-btn"
+              style="border:0;background:rgba(255,255,255,.08);
+                     color:color-mix(in oklab,var(--warm),var(--ink) calc(var(--light-progress)*82%));
+                     font:inherit;font-size:10px;font-weight:500;letter-spacing:.14em;
+                     text-transform:uppercase;padding:7px 12px;border-radius:999px;cursor:pointer;">
+        Lights up
+      </button>
+    </div>
+  </div><!-- /z9 -->
+
+</div><!-- /cave-root -->
+
+<script>
+(function () {
+  'use strict';
+
+  const root  = document.getElementById('cave-root');
+  const rock  = document.getElementById('cave-rock');
+
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const coarse  = !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  // Light-progress thresholds for auto-revealing each flip card
+  const REVS = { c1: 0.52, c2: 0.62, c3: 0.70, c4: 0.79, c5: 0.88 };
+
+  const revealed = {};
+  // Touch / reduced-motion / no-hover users start half-lit so content is readable without a mouse
+  const base = (reduced || coarse) ? 0.5 : 0.05;
+  let lp   = base;
+  let maxx = 0;
+
+  // ── helpers ────────────────────────────────────────────────────────────────
+  function seg(p, a, b) { return Math.min(1, Math.max(0, (p - a) / (b - a))); }
+  function set(k, v)    { root.style.setProperty(k, v); }
+  function cl(x, a, b)  { return Math.min(b, Math.max(a, x)); }
+
+  // ── flip card state ────────────────────────────────────────────────────────
+  function setFace(id, on) {
+    var btn = document.querySelector('[data-card="' + id + '"]');
+    if (!btn) return;
+    var inner = btn.firstElementChild; // the .flip-inner span
+    if (inner) inner.style.transform = on ? 'rotateY(180deg)' : 'rotateY(0deg)';
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
+  function reveal(id) { if (revealed[id]) return; revealed[id] = true; setFace(id, true); }
+  function toggle(id) { revealed[id] = !revealed[id]; setFace(id, revealed[id]); }
+
+  // ── main apply ─────────────────────────────────────────────────────────────
+  function apply() {
+    var p = Math.min(1, Math.max(0, lp));
+
+    // Rock brightness driven directly (filter: var() doesn't always recompute on inherited-var change)
+    if (rock) {
+      rock.style.filter =
+        'brightness(' + (0.52 + p * 1.04).toFixed(3) + ')' +
+        ' contrast('  + (1.08 - p * 0.16).toFixed(3) + ')' +
+        ' saturate('  + (1    + p * 0.30).toFixed(3) + ')';
+    }
+
+    set('--light-progress', p.toFixed(4));
+    set('--base-warm',      (p * 70).toFixed(1) + '%');
+    set('--warm-day',       (seg(p, 0.15, 1) * 0.86).toFixed(3));
+    set('--dark-op',        ((1 - p) * 0.92).toFixed(3));
+    set('--rim',            seg(p, 0.4,  0.9).toFixed(3));
+
+    // Exterior revealed only once the whole cave is lit (≥ 0.94)
+    set('--exit-op',   seg(p, 0.94, 1).toFixed(3));
+    set('--skyline-y', ((1 - seg(p, 0.94, 1)) * 44).toFixed(1) + 'px');
+    set('--man-x',     (30 + seg(p, 0.86, 1) * 50).toFixed(1) + '%');
+
+    // Narrative text zones
+    set('--tz-intro',  seg(p, 0.05, 0.16).toFixed(3));
+    set('--tz-turn',   seg(p, 0.22, 0.36).toFixed(3));
+    set('--tz-growth', seg(p, 0.34, 0.48).toFixed(3));
+    set('--tz-change', seg(p, 0.42, 0.58).toFixed(3));
+    set('--tz-give',   seg(p, 0.58, 0.74).toFixed(3));
+    set('--tz-close',  seg(p, 0.82, 0.97).toFixed(3));
+    set('--hint-op',   cl(1 - p * 3.2, 0, 1).toFixed(3));
+
+    // Auto-reveal monument cards as the light reaches them
+    for (var id in REVS) { if (p >= REVS[id]) reveal(id); }
+  }
+
+  // ── "Lights up" button ─────────────────────────────────────────────────────
+  function lightsUp() {
+    if (reduced) { maxx = 1; lp = 1; apply(); return; }
+    var from  = maxx;
+    var start = performance.now();
+    var dur   = 1000;
+    function step(now) {
+      var k = Math.min(1, (now - start) / dur);
+      var e = 1 - Math.pow(1 - k, 3); // easeOutCubic
+      maxx = from + (1 - from) * e;
+      lp   = base + (1 - base) * maxx;
+      apply();
+      if (k < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  // ── pointer tracking ───────────────────────────────────────────────────────
+  function onMove(e) {
+    var x = e.clientX, y = e.clientY;
+    set('--mx', x + 'px');
+    set('--my', y + 'px');
+    var fx = Math.min(1, Math.max(0, x / (window.innerWidth || 1)));
+    if (fx > maxx) maxx = fx;
+    lp = base + (1 - base) * maxx;
+    apply();
+  }
+
+  window.addEventListener('pointermove',  onMove, { passive: true });
+  window.addEventListener('pointerdown',  onMove, { passive: true });
+  window.addEventListener('resize', function () { apply(); }, { passive: true });
+
+  // ── delegated card interactions ────────────────────────────────────────────
+  document.addEventListener('pointerover', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('[data-card]');
+    if (b) reveal(b.dataset.card);
+  }, { passive: true });
+
+  document.addEventListener('focusin', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('[data-card]');
+    if (b) reveal(b.dataset.card);
+  }, { passive: true });
+
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('[data-card]');
+    if (b) toggle(b.dataset.card);
+  });
+
+  // keyboard navigation for cards (Enter / Space handled by button natively;
+  // also allow arrow keys to step through them)
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      var b = document.activeElement && document.activeElement.closest('[data-card]');
+      if (b) { e.preventDefault(); toggle(b.dataset.card); }
+    }
+  });
+
+  // ── lights-up button ───────────────────────────────────────────────────────
+  document.getElementById('lights-up-btn').addEventListener('click', lightsUp);
+
+  // ── boot ──────────────────────────────────────────────────────────────────
+  apply();
+})();
+</script>
+
+</body>
+</html>
